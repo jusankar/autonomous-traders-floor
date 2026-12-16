@@ -1,0 +1,8 @@
+{
+  "name": "Digital Twin",
+  "description": "Talk to my AI twin about my career",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
