@@ -2,7 +2,6 @@ import avatarAishwaryaUrl from './assets/images/avatar_aishwarya_1797401796041.j
 import avatarAkshayaUrl from './assets/images/avatar_akshaya_1797401794806.jpg';
 import avatarKuberanUrl from './assets/images/avatar_kuberan_1797401794797.jpg';
 import avatarNavaneethanUrl from './assets/images/avatar_navaneethan_1797401794949.jpg';
-import bullBearCrestUrl from './assets/images/bull_bear_crest_1797404807583.jpg';
 import mumbaiBullBearHeroUrl from './assets/images/mumbai_bull_bear_hero_1797404809169.jpg';
 import mumbaiTradeBackdropUrl from './assets/images/mumbai_trade_backdrop_1797404808303.jpg';
 import type { TraderInfo } from './api';
@@ -121,14 +120,6 @@ export function initVisualAssets(): void {
     img.src = mumbaiBullBearHeroUrl;
     img.addEventListener('error', () => {
       img.hidden = true;
-    });
-  }
-
-  const crestImg = document.getElementById('brand-crest-img') as HTMLImageElement | null;
-  if (crestImg) {
-    crestImg.src = bullBearCrestUrl;
-    crestImg.addEventListener('error', () => {
-      crestImg.hidden = true;
     });
   }
 }
