@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 
-const EPOCH_MS = Date.UTC(2025, 0, 1, 0, 0, 0);
 const SWING = 0.4;
 const OCTAVES = 5;
 
@@ -39,7 +38,7 @@ function wander(seed: bigint, x: number): number {
 export function simulatedPrice(ticker: string, when: Date = new Date()): number {
   const seed = seedForTicker(ticker);
   const base = 20 + Number(seed % 480n);
-  const days = (when.getTime() - EPOCH_MS) / 86_400_000;
+  const days = when.getTime() / 86_400_000;
   const price = base * (1 + SWING * wander(seed, days));
   return Math.round(price * 100) / 100;
 }
@@ -72,9 +71,21 @@ export async function getSharePrice(symbol: string, when?: Date): Promise<number
   return simulatedPrice(clean, when);
 }
 
+export async function getSharePrices(
+  symbols: string[],
+  when?: Date
+): Promise<Record<string, number>> {
+  const unique = [...new Set(symbols.map((s) => s.trim().toUpperCase()).filter(Boolean))];
+  const values = await Promise.all(unique.map((sym) => getSharePrice(sym, when)));
+  const out: Record<string, number> = {};
+  unique.forEach((sym, i) => {
+    out[sym] = values[i];
+  });
+  return out;
+}
+
 export function isMarketOpen(): boolean {
   if (!getMassiveApiKey()) return true;
-  // US equity market hours heuristic (Mon-Fri 09:30-16:00 ET)
   const now = new Date();
   const etString = now.toLocaleString('en-US', { timeZone: 'America/New_York' });
   const et = new Date(etString);

@@ -43,6 +43,15 @@ export class LogView {
 }
 
 function timeOf(stamp: string): string {
+  const dt = new Date(stamp);
+  if (!Number.isNaN(dt.getTime())) {
+    return dt.toLocaleTimeString([], {
+      hour12: false,
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+  }
   const parts = stamp.split(' ');
   return parts.length > 1 ? parts[1] : stamp;
 }

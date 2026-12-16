@@ -7,13 +7,26 @@
     <meta name="description" content="Autonomous Equity Traders MCP trading floor dashboard" />
     <meta property="og:title" content="Autonomous Traders" />
     <meta property="og:description" content="Autonomous Equity Traders MCP trading floor dashboard" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <aside class="sidebar">
       <div class="brand-block">
         <h1 class="brand">Autonomous Traders</h1>
-        <p class="brand-sub">MCP trading floor</p>
+        <p class="brand-sub">Multi-Agent Trading Floor</p>
+      </div>
+      <div class="auth-user-box" id="auth-user-box" hidden>
+        <div class="auth-user-meta">
+          <span class="auth-user-name" id="auth-user-name"></span>
+          <span class="auth-user-email" id="auth-user-email"></span>
+        </div>
+        <button class="auth-signout-btn" id="btn-sign-out" type="button">Sign out</button>
       </div>
       <div class="market">
         <span class="market-label">Market data</span>
@@ -35,13 +48,16 @@
       </div>
       <div class="floor-controls">
         <span class="returns-label">Trading floor</span>
-        <button class="floor-btn floor-btn-primary" id="btn-run-ai" type="button">
+        <button class="floor-btn" id="btn-add-agent" type="button" disabled>
+          + Add Agent
+        </button>
+        <button class="floor-btn floor-btn-primary" id="btn-run-ai" type="button" disabled>
           Run AI Cycle
         </button>
-        <button class="floor-btn" id="btn-sim-round" type="button">
+        <button class="floor-btn floor-btn-accent" id="btn-sim-round" type="button" disabled>
           Simulate Round
         </button>
-        <button class="floor-btn" id="btn-reset-floor" type="button">
+        <button class="floor-btn" id="btn-reset-floor" type="button" disabled>
           Reset Accounts
         </button>
         <p class="floor-note" id="floor-note"></p>
@@ -79,7 +95,122 @@
         </svg>
       </button>
     </aside>
-    <main id="panels" class="panels"></main>
+
+    <div class="main-stage">
+      <div class="stage-backdrop" aria-hidden="true"></div>
+      <section class="stage-overlay" id="auth-gate">
+        <div class="stage-card">
+          <div class="stage-hero">
+            <img
+              id="auth-hero-img"
+              class="stage-hero-img"
+              alt="Financial skyline at golden hour"
+              referrerpolicy="no-referrer"
+            />
+            <div class="stage-hero-scrim"></div>
+          </div>
+          <div class="stage-card-body">
+            <h2 class="stage-title">Sign in to Autonomous Traders</h2>
+            <p class="stage-desc">
+              Persist your custom trading agents, INR balances, trades, and portfolio history in your private Firestore workspace.
+            </p>
+            <button class="floor-btn floor-btn-primary stage-cta" id="btn-google-signin" type="button">
+              Sign in with Google
+            </button>
+            <p class="stage-error" id="auth-error"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="stage-overlay" id="empty-floor" hidden>
+        <div class="stage-card">
+          <div class="stage-hero">
+            <img
+              id="empty-hero-img"
+              class="stage-hero-img"
+              alt="Financial skyline at golden hour"
+              referrerpolicy="no-referrer"
+            />
+            <div class="stage-hero-scrim"></div>
+          </div>
+          <div class="stage-card-body">
+            <h2 class="stage-title">Your trading floor is empty</h2>
+            <p class="stage-desc">
+              Initialize the 4 starter agents (Akshaya, Navaneethan, Aishwarya, Kuberan) or create your own custom autonomous agent.
+            </p>
+            <div class="stage-actions">
+              <button class="floor-btn floor-btn-primary" id="btn-seed-starters" type="button">
+                Initialize 4 Starter Agents
+              </button>
+              <button class="floor-btn floor-btn-accent" id="btn-empty-add" type="button">
+                + Create Custom Agent
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main id="panels" class="panels" hidden></main>
+    </div>
+
+    <div class="modal-backdrop" id="agent-modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="agent-modal-title">
+        <div class="modal-head">
+          <h2 class="modal-title" id="agent-modal-title">Configure Agent</h2>
+          <button class="modal-close" id="agent-modal-close" type="button" aria-label="Close">&times;</button>
+        </div>
+        <form id="agent-modal-form" class="modal-form">
+          <div class="modal-grid">
+            <label class="modal-field">
+              <span>Agent Name</span>
+              <input id="agent-field-name" type="text" maxlength="50" required />
+            </label>
+            <label class="modal-field">
+              <span>Style Label</span>
+              <input id="agent-field-style" type="text" maxlength="40" required />
+            </label>
+            <label class="modal-field">
+              <span>Model Label</span>
+              <input id="agent-field-model" type="text" maxlength="60" required />
+            </label>
+            <label class="modal-field">
+              <span>Simulator Bias</span>
+              <select id="agent-field-bias">
+                <option value="value">Value (Dip buyer)</option>
+                <option value="momentum">Momentum (Trend follower)</option>
+              </select>
+            </label>
+            <label class="modal-field">
+              <span>Starting Capital (₹)</span>
+              <input id="agent-field-balance" type="number" min="100" max="10000000" step="100" required />
+            </label>
+            <label class="modal-field">
+              <span>Watchlist Tickers</span>
+              <input id="agent-field-watchlist" type="text" placeholder="AAPL, MSFT, NVDA, SPY" required />
+            </label>
+          </div>
+          <label class="modal-field">
+            <span>Investment Strategy</span>
+            <textarea id="agent-field-strategy" rows="3" maxlength="2000" required></textarea>
+          </label>
+          <label class="modal-check">
+            <input id="agent-field-enabled" type="checkbox" checked />
+            <span>Active on trading floor</span>
+          </label>
+          <p class="modal-error" id="agent-modal-error"></p>
+          <div class="modal-actions">
+            <button class="floor-btn modal-btn-danger" id="agent-modal-delete" type="button" hidden>
+              Delete Agent
+            </button>
+            <div class="modal-actions-right">
+              <button class="floor-btn" id="agent-modal-cancel" type="button">Cancel</button>
+              <button class="floor-btn floor-btn-primary" id="agent-modal-save" type="submit">Save</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

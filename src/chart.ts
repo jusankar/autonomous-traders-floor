@@ -48,7 +48,7 @@ export class PortfolioChart {
         {
           stroke: (u) => trendColor(u),
           fill: (u) => fillGradient(u),
-          width: 2,
+          width: 2.5,
         },
       ],
     };
@@ -82,14 +82,15 @@ function isUp(u: uPlot): boolean {
 
 function trendColor(u: uPlot): string {
   const up = isUp(u);
-  return getVar(up ? '--trend-up' : '--trend-down') || (up ? '#3fbf7f' : '#e05560');
+  return getVar(up ? '--trend-up' : '--trend-down') || (up ? '#22c55e' : '#f43f5e');
 }
 
 function fillGradient(u: uPlot): CanvasGradient {
   const color = trendColor(u);
   const { ctx, bbox } = u;
   const grad = ctx.createLinearGradient(0, bbox.top, 0, bbox.top + bbox.height);
-  grad.addColorStop(0, hexToRgba(color, 0.28));
+  grad.addColorStop(0, hexToRgba(color, 0.36));
+  grad.addColorStop(0.55, hexToRgba(color, 0.1));
   grad.addColorStop(1, hexToRgba(color, 0));
   return grad;
 }
@@ -107,6 +108,7 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 function formatCompact(n: number): string {
-  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  if (n >= 10_000_000) return `₹${(n / 10_000_000).toFixed(2)}Cr`;
+  if (n >= 100_000) return `₹${(n / 100_000).toFixed(2)}L`;
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
 }

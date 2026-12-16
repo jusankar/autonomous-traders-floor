@@ -33,7 +33,7 @@ export class TransactionsView {
 
       const date = document.createElement('span');
       date.className = 'txn-date';
-      date.textContent = this.detailed ? t.timestamp : dateOf(t.timestamp);
+      date.textContent = this.detailed ? fullStamp(t.timestamp) : shortDate(t.timestamp);
 
       const side = document.createElement('span');
       side.className = 'txn-side';
@@ -42,7 +42,10 @@ export class TransactionsView {
 
       const detail = document.createElement('span');
       detail.className = 'txn-detail';
-      detail.textContent = `${Math.abs(t.quantity)} ${t.symbol} @ $${t.price.toFixed(2)}`;
+      detail.textContent = `${Math.abs(t.quantity)} ${t.symbol} @ ₹${t.price.toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
       detail.title = t.rationale;
 
       row.append(date, side, detail);
@@ -62,7 +65,27 @@ export class TransactionsView {
   }
 }
 
-function dateOf(stamp: string): string {
-  const parts = stamp.split(' ')[0].split('-');
-  return parts.length === 3 ? `${parts[1]}-${parts[2]}` : stamp;
+function shortDate(stamp: string): string {
+  const dt = new Date(stamp);
+  if (!Number.isNaN(dt.getTime())) {
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${mm}-${dd}`;
+  }
+  return stamp;
+}
+
+function fullStamp(stamp: string): string {
+  const dt = new Date(stamp);
+  if (!Number.isNaN(dt.getTime())) {
+    return dt.toLocaleString([], {
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    });
+  }
+  return stamp;
 }

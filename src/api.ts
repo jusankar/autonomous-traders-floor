@@ -1,7 +1,20 @@
+import type { AgentBias, LogType } from './starterAgents';
+
 export interface TraderInfo {
+  id: string;
   name: string;
-  lastname: string;
-  model_name: string;
+  styleLabel: string;
+  modelLabel: string;
+  bias: AgentBias;
+  strategy: string;
+  watchlist: string[];
+  enabled: boolean;
+  initialBalance: number;
+  balance: number;
+  holdings: Record<string, number>;
+  netInvested: number;
+  tradeCount: number;
+  doTradeNext: boolean;
 }
 
 export interface Holding {
@@ -27,18 +40,16 @@ export interface TimePoint {
 }
 
 export interface TraderDetail extends TraderInfo {
-  balance: number;
-  strategy: string;
   portfolio_value: number;
   pnl: number;
-  holdings: Holding[];
+  holdings_list: Holding[];
   transactions: Transaction[];
   time_series: TimePoint[];
 }
 
 export interface LogRow {
   datetime: string;
-  type: string;
+  type: LogType;
   message: string;
   color: string;
 }
@@ -50,17 +61,46 @@ export interface MarketInfo {
 
 export interface FloorStatus {
   ai_configured: boolean;
-  running: boolean;
 }
 
-async function get<T>(path: string): Promise<T> {
+export interface MarketPricesResponse {
+  prices: Record<string, number>;
+  prevPrices?: Record<string, number>;
+  timestamp: string;
+}
+
+export interface ProposedAction {
+  type: 'buy' | 'sell';
+  symbol: string;
+  quantity: number;
+  price: number;
+  rationale: string;
+}
+
+export interface RawLogMessage {
+  type: LogType;
+  message: string;
+}
+
+export interface AITradeResponse {
+  actions: ProposedAction[];
+  updatedStrategy?: string;
+  logs: RawLogMessage[];
+  appraisal: string;
+}
+
+async function getJson<T>(path: string): Promise<T> {
   const r = await fetch(path);
   if (!r.ok) throw new Error(`${path} failed: ${r.status}`);
   return r.json() as Promise<T>;
 }
 
-async function post<T>(path: string): Promise<T> {
-  const r = await fetch(path, { method: 'POST' });
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   const data = (await r.json().catch(() => ({}))) as T & { error?: string };
   if (!r.ok) {
     throw new Error(data.error || `${path} failed: ${r.status}`);
@@ -68,34 +108,21 @@ async function post<T>(path: string): Promise<T> {
   return data;
 }
 
-export function getTraders(): Promise<TraderInfo[]> {
-  return get('/api/traders');
-}
-
-export function getTrader(name: string): Promise<TraderDetail> {
-  return get(`/api/traders/${encodeURIComponent(name)}`);
-}
-
-export function getTraderLogs(name: string, lastN = 13): Promise<LogRow[]> {
-  return get(`/api/traders/${encodeURIComponent(name)}/logs?last_n=${lastN}`);
-}
-
 export function getMarket(): Promise<MarketInfo> {
-  return get('/api/market');
+  return getJson('/api/market');
 }
 
 export function getFloorStatus(): Promise<FloorStatus> {
-  return get('/api/floor/status');
+  return getJson('/api/floor/status');
 }
 
-export function runAICycle(): Promise<{ ok: boolean; mode: string }> {
-  return post('/api/floor/run');
+export function getMarketPrices(
+  symbols: string[],
+  offsetMinutes = 0
+): Promise<MarketPricesResponse> {
+  return postJson('/api/market/prices', { symbols, offsetMinutes });
 }
 
-export function simulateRound(): Promise<{ ok: boolean; mode: string }> {
-  return post('/api/floor/simulate');
-}
-
-export function resetFloor(): Promise<{ ok: boolean }> {
-  return post('/api/floor/reset');
+export function runAgentAI(trader: TraderInfo): Promise<AITradeResponse> {
+  return postJson('/api/ai/trade', { trader });
 }

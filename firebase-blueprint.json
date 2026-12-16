@@ -1,0 +1,282 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "User workspace metadata and one-time starter seeding flag.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified user email address.",
+          "maxLength": 320
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "maxLength": 120
+        },
+        "seededDefaultTraders": {
+          "type": "boolean",
+          "description": "True once the starter trader agents have been created."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "email", "displayName", "seededDefaultTraders", "createdAt", "updatedAt"]
+    },
+    "TraderAgent": {
+      "title": "TraderAgent",
+      "description": "Configurable autonomous trading agent definition and account state.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique trader identifier.",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Trader display name.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "styleLabel": {
+          "type": "string",
+          "description": "Trading style subtitle (e.g. Patience, Bold, Systematic).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "modelLabel": {
+          "type": "string",
+          "description": "Display label for the AI model powering this trader.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "bias": {
+          "type": "string",
+          "description": "Trading bias for strategy simulator cycles.",
+          "enum": ["value", "momentum"]
+        },
+        "strategy": {
+          "type": "string",
+          "description": "Investment strategy prompt guiding the trader.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "watchlist": {
+          "type": "array",
+          "description": "Bounded list of ticker symbols tracked by this agent."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this trader participates in floor runs."
+        },
+        "initialBalance": {
+          "type": "number",
+          "description": "Starting cash capital in USD."
+        },
+        "balance": {
+          "type": "number",
+          "description": "Available cash balance in USD."
+        },
+        "holdings": {
+          "type": "object",
+          "description": "Map of ticker symbol to share quantity."
+        },
+        "netInvested": {
+          "type": "number",
+          "description": "Cumulative net cost deployed into open positions."
+        },
+        "tradeCount": {
+          "type": "integer",
+          "description": "Total number of executed trades."
+        },
+        "doTradeNext": {
+          "type": "boolean",
+          "description": "Alternates between opportunity search and rebalancing."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "styleLabel",
+        "modelLabel",
+        "bias",
+        "strategy",
+        "watchlist",
+        "enabled",
+        "initialBalance",
+        "balance",
+        "holdings",
+        "netInvested",
+        "tradeCount",
+        "doTradeNext",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TraderTransaction": {
+      "title": "TraderTransaction",
+      "description": "Executed buy or sell trade recorded for an agent.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "traderId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "price": {
+          "type": "number"
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "recordedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "traderId", "symbol", "quantity", "price", "rationale", "recordedAt", "createdAt"]
+    },
+    "TraderLog": {
+      "title": "TraderLog",
+      "description": "Activity and execution trace log entry for a trader.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "traderId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["trace", "agent", "function", "generation", "response", "account"]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "recordedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "traderId", "type", "message", "recordedAt", "createdAt"]
+    },
+    "PortfolioSnapshot": {
+      "title": "PortfolioSnapshot",
+      "description": "Timestamped portfolio valuation point for equity curve rendering.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "traderId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "value": {
+          "type": "number"
+        },
+        "recordedAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "traderId", "value", "recordedAt", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Owner-scoped workspace metadata and starter seeding sentinel."
+    },
+    "/users/{userId}/traders/{traderId}": {
+      "schema": { "$ref": "#/entities/TraderAgent" },
+      "description": "Configurable autonomous trader agents and account balances."
+    },
+    "/users/{userId}/traders/{traderId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/TraderTransaction" },
+      "description": "Immutable trade execution history for a trader."
+    },
+    "/users/{userId}/traders/{traderId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/TraderLog" },
+      "description": "Activity and AI trace logs for a trader."
+    },
+    "/users/{userId}/traders/{traderId}/snapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/PortfolioSnapshot" },
+      "description": "Portfolio valuation snapshots over time for a trader."
+    }
+  }
+}

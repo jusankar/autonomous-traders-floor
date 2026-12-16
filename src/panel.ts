@@ -1,9 +1,10 @@
-import type { Holding, LogRow } from './api';
+import type { Holding, TraderInfo } from './api';
 import { PortfolioChart } from './chart';
 import { Heatmap } from './heatmap';
 import { LogView } from './log';
 import type { TraderState } from './state';
 import { TransactionsView } from './transactions';
+import { getAgentVisual } from './visuals';
 
 export class TraderPanel {
   readonly root: HTMLElement;
@@ -12,38 +13,52 @@ export class TraderPanel {
   private heatmap: Heatmap;
   private log: LogView;
   private transactions: TransactionsView;
+  private nameEl: HTMLElement;
+  private subEl: HTMLElement;
+  private avatarWrapEl: HTMLElement;
   private valueEl: HTMLElement;
   private pnlEl: HTMLElement;
   private strategyEl: HTMLElement;
   private focusBtn: HTMLButtonElement;
+  private configBtn: HTMLButtonElement;
   private cashEl: HTMLElement;
   private investedEl: HTMLElement;
   private tradesCountEl: HTMLElement;
   private holdingsBodyEl: HTMLElement;
+  private focused = false;
 
-  constructor(state: TraderState, onToggleFocus: (name: string) => void) {
+  constructor(
+    state: TraderState,
+    onToggleFocus: (id: string) => void,
+    onConfigure: (trader: TraderInfo) => void
+  ) {
     this.state = state;
-    const { name, model_name, lastname } = state.info;
     this.root = document.createElement('section');
     this.root.className = 'panel';
-    this.root.dataset.trader = name;
+    this.root.dataset.trader = state.info.id;
     this.root.innerHTML = `
       <header class="panel-head">
+        <button class="panel-config-btn" type="button">Config</button>
         <button class="panel-focus-btn" type="button">Details</button>
-        <span class="panel-name"></span>
-        <span class="panel-sub"></span>
-        <span class="panel-value" data-trend="flat">$0</span>
+        <div class="panel-identity">
+          <div class="panel-avatar-wrap"></div>
+          <div class="panel-title-group">
+            <span class="panel-name"></span>
+            <span class="panel-sub"></span>
+          </div>
+        </div>
+        <span class="panel-value" data-trend="flat">₹0</span>
         <span class="panel-pnl"></span>
         <span class="panel-strategy"></span>
       </header>
       <div class="panel-metrics">
         <div class="metric-item">
           <span class="metric-label">Cash Balance</span>
-          <span class="metric-val" data-metric="cash">$0</span>
+          <span class="metric-val" data-metric="cash">₹0</span>
         </div>
         <div class="metric-item">
           <span class="metric-label">Invested</span>
-          <span class="metric-val" data-metric="invested">$0</span>
+          <span class="metric-val" data-metric="invested">₹0</span>
         </div>
         <div class="metric-item">
           <span class="metric-label">Total Trades</span>
@@ -81,22 +96,27 @@ export class TraderPanel {
         </div>
       </div>
     `;
-    this.root.querySelector('.panel-name')!.textContent = name;
-    this.root.querySelector('.panel-sub')!.textContent = `${model_name} · ${lastname}`;
+    this.nameEl = this.root.querySelector('.panel-name')!;
+    this.subEl = this.root.querySelector('.panel-sub')!;
+    this.avatarWrapEl = this.root.querySelector('.panel-avatar-wrap')!;
     this.valueEl = this.root.querySelector('.panel-value')!;
     this.pnlEl = this.root.querySelector('.panel-pnl')!;
     this.strategyEl = this.root.querySelector('.panel-strategy')!;
     this.focusBtn = this.root.querySelector('.panel-focus-btn') as HTMLButtonElement;
+    this.configBtn = this.root.querySelector('.panel-config-btn') as HTMLButtonElement;
     this.cashEl = this.root.querySelector('[data-metric="cash"]')!;
     this.investedEl = this.root.querySelector('[data-metric="invested"]')!;
     this.tradesCountEl = this.root.querySelector('[data-metric="trades"]')!;
     this.holdingsBodyEl = this.root.querySelector('.holdings-tbody')!;
 
-    this.focusBtn.addEventListener('click', () => onToggleFocus(name));
+    this.focusBtn.addEventListener('click', () => onToggleFocus(this.state.info.id));
+    this.configBtn.addEventListener('click', () => onConfigure(this.state.info));
 
     this.heatmap = new Heatmap(this.root.querySelector('.panel-heatmap')!);
     this.log = new LogView(this.root.querySelector('.panel-log')!);
     this.transactions = new TransactionsView(this.root.querySelector('.panel-transactions')!);
+
+    this.syncHeaderMeta();
   }
 
   mount(): void {
@@ -104,7 +124,46 @@ export class TraderPanel {
     this.chart = new PortfolioChart(this.root.querySelector('.panel-chart') as HTMLElement);
   }
 
+  syncHeaderMeta(): void {
+    const { name, modelLabel, styleLabel, enabled } = this.state.info;
+    const visual = getAgentVisual(this.state.info);
+    this.root.style.setProperty('--agent-start', visual.palette.start);
+    this.root.style.setProperty('--agent-end', visual.palette.end);
+    this.root.style.setProperty('--agent-glow', visual.palette.glow);
+    this.root.style.setProperty('--agent-tint', visual.palette.tint);
+
+    this.nameEl.textContent = name;
+    this.subEl.textContent = `${modelLabel} · ${styleLabel}${enabled ? '' : ' · Paused'}`;
+
+    this.avatarWrapEl.innerHTML = '';
+    const initialsSpan = document.createElement('span');
+    initialsSpan.className = 'panel-avatar-initials';
+    initialsSpan.textContent = visual.initials;
+
+    if (visual.avatarUrl) {
+      const img = document.createElement('img');
+      img.className = 'panel-avatar-img';
+      img.src = visual.avatarUrl;
+      img.alt = `${name} portrait`;
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => {
+        img.remove();
+        this.avatarWrapEl.append(initialsSpan);
+      });
+      this.avatarWrapEl.append(img);
+    } else {
+      this.avatarWrapEl.append(initialsSpan);
+    }
+
+    if (enabled) {
+      delete this.root.dataset.paused;
+    } else {
+      this.root.dataset.paused = 'true';
+    }
+  }
+
   setFocused(focused: boolean): void {
+    this.focused = focused;
     if (focused) {
       this.root.dataset.active = 'true';
       this.focusBtn.textContent = 'All Traders';
@@ -113,12 +172,14 @@ export class TraderPanel {
       this.focusBtn.textContent = 'Details';
     }
     this.transactions.setDetailed(focused);
+    this.renderLogs();
     if (this.state.detail) {
       this.transactions.render(this.state.detail.transactions);
     }
   }
 
   update(): void {
+    this.syncHeaderMeta();
     const detail = this.state.detail;
     if (detail) {
       const trend = detail.pnl >= 0 ? 'up' : 'down';
@@ -127,13 +188,13 @@ export class TraderPanel {
       this.pnlEl.dataset.trend = trend;
       this.pnlEl.textContent = formatPnl(detail.pnl);
 
-      const invested = detail.holdings.reduce((sum, h) => sum + h.market_value, 0);
+      const invested = detail.holdings_list.reduce((sum, h) => sum + h.market_value, 0);
       this.cashEl.textContent = formatMoneyPrecise(detail.balance);
       this.investedEl.textContent = formatMoneyPrecise(invested);
-      this.tradesCountEl.textContent = String(detail.transactions.length);
+      this.tradesCountEl.textContent = String(detail.tradeCount);
 
-      this.heatmap.render(detail.holdings, this.state.priceDirections());
-      this.renderHoldingsTable(detail.holdings);
+      this.heatmap.render(detail.holdings_list, this.state.priceDirections());
+      this.renderHoldingsTable(detail.holdings_list);
       this.state.rememberPrices();
 
       const strategy = detail.strategy.trim();
@@ -142,7 +203,13 @@ export class TraderPanel {
       this.strategyEl.classList.toggle('empty', !strategy);
       this.transactions.render(detail.transactions);
     }
+    this.renderLogs();
     this.chart?.update(this.state.chart);
+  }
+
+  renderLogs(): void {
+    const limit = this.focused ? 50 : 13;
+    this.log.render(this.state.history.logs.slice(-limit));
   }
 
   private renderHoldingsTable(holdings: Holding[]): void {
@@ -170,10 +237,10 @@ export class TraderPanel {
       qty.textContent = String(h.quantity);
 
       const avg = document.createElement('td');
-      avg.textContent = `$${h.avg_cost.toFixed(2)}`;
+      avg.textContent = `₹${h.avg_cost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
       const price = document.createElement('td');
-      price.textContent = `$${h.price.toFixed(2)}`;
+      price.textContent = `₹${h.price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
       const mv = document.createElement('td');
       mv.textContent = formatMoneyPrecise(h.market_value);
@@ -182,15 +249,11 @@ export class TraderPanel {
       pnl.className = 'holdings-pnl';
       pnl.dataset.trend = h.unrealized_pnl >= 0 ? 'up' : 'down';
       const sign = h.unrealized_pnl >= 0 ? '+' : '-';
-      pnl.textContent = `${sign}$${Math.abs(h.unrealized_pnl).toFixed(2)}`;
+      pnl.textContent = `${sign}₹${Math.abs(h.unrealized_pnl).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
       tr.append(sym, qty, avg, price, mv, pnl);
       this.holdingsBodyEl.append(tr);
     }
-  }
-
-  renderLogs(rows: LogRow[]): void {
-    this.log.render(rows);
   }
 
   setLeader(isLeader: boolean): void {
@@ -200,17 +263,17 @@ export class TraderPanel {
 }
 
 function formatMoney(n: number): string {
-  return n.toLocaleString('en-US', {
+  return n.toLocaleString('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     maximumFractionDigits: 0,
   });
 }
 
 function formatMoneyPrecise(n: number): string {
-  return n.toLocaleString('en-US', {
+  return n.toLocaleString('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -218,9 +281,9 @@ function formatMoneyPrecise(n: number): string {
 
 function formatPnl(n: number): string {
   const sign = n >= 0 ? '+' : '-';
-  return `${sign}${Math.abs(n).toLocaleString('en-US', {
+  return `${sign}${Math.abs(n).toLocaleString('en-IN', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'INR',
     maximumFractionDigits: 0,
   })}`;
 }

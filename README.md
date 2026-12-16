@@ -1,8 +1,10 @@
-# Autonomous Traders — AI Trading Floor Dashboard
+# Autonomous Traders — Configurable Multi-Agent AI Trading Floor
 
-Real-time 4-agent equity trading floor dashboard featuring live portfolio charts, holdings heatmaps, individual trader deep-dive views, a deterministic market simulator, and AI-driven trading cycles via OpenAI or Gemini.
+Real-time configurable multi-agent equity trading floor dashboard powered by Firebase Authentication, Cloud Firestore persistence, live `uPlot` portfolio curves, holdings heatmaps, a deterministic market simulator, and AI-driven trading cycles via OpenAI or Gemini.
 
-## Traders
+## Starter Traders
+
+On first sign-in, your workspace initializes four starter agents (and you can add, edit, pause, or delete agents at any time):
 
 | Trader | Style | Model Label | Focus |
 | --- | --- | --- | --- |
@@ -13,18 +15,21 @@ Real-time 4-agent equity trading floor dashboard featuring live portfolio charts
 
 ## Features
 
-- **All Traders & Individual Views**: Switch between the 2×2 trading floor grid and a focused single-trader view (via the sidebar **View** tabs, **Returns** list, or card **Details** button).
+- **Configurable Multi-Agent Roster**: Add custom agents or edit any agent's name, style label, model label, simulator bias (`value` or `momentum`), starting capital, watchlist tickers, investment strategy, and active/paused status.
+- **Database Persistence (Firebase Firestore)**: Authenticated users store their agents, trades, activity logs, and portfolio snapshots in their owner-scoped Firestore workspace with runtime timestamps (no hardcoded dates).
+- **All Traders & Individual Views**: Switch between the responsive trading floor grid and a focused single-trader deep-dive view (via the sidebar **View** tabs, **Returns** list, or card **Details** button).
 - **Detailed Portfolio Breakdown**: Individual view expands to show full investment strategy, cash balance, invested value, total trades, a holdings table (shares, average cost, current price, market value, unrealized P&L), wrapped activity logs, and trade rationales.
 - **Live Charts & Heatmaps**: Real-time `uPlot` portfolio curves and holdings heatmaps that flash on price ticks, plus dark/light theme support.
 - **Flexible Execution**:
-  - **Run AI Cycle**: Executes live autonomous trading & rebalancing decisions using `OPENAI_API_KEY` or `GEMINI_API_KEY`.
+  - **Run AI Cycle**: Executes live autonomous trading & rebalancing decisions across active agents using `OPENAI_API_KEY` or `GEMINI_API_KEY`.
   - **Simulate Round**: Advances strategy-aligned trades out of the box using the built-in SHA-256 market simulator.
-  - **Reset Accounts**: Resets all four accounts to their $10,000 opening session.
+  - **Reset Accounts**: Resets all agent accounts to their configured opening capital.
 
 ## Tech Stack
 
 - **Backend**: Node.js, Express, TypeScript (`tsx`)
 - **Frontend**: Vite, TypeScript, `uPlot`
+- **Auth & Persistence**: Firebase Authentication (Google Sign-In), Cloud Firestore
 - **AI SDKs**: `openai`, `@google/genai`
 
 ## Getting Started

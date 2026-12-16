@@ -1,0 +1,199 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'displayName', 'seededDefaultTraders', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'displayName', 'seededDefaultTraders', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.email is string && data.email.size() <= 320
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.seededDefaultTraders is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTraderAgent(data, userId, traderId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'styleLabel', 'modelLabel', 'bias',
+          'strategy', 'watchlist', 'enabled', 'initialBalance', 'balance',
+          'holdings', 'netInvested', 'tradeCount', 'doTradeNext', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'styleLabel', 'modelLabel', 'bias',
+          'strategy', 'watchlist', 'enabled', 'initialBalance', 'balance',
+          'holdings', 'netInvested', 'tradeCount', 'doTradeNext', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == traderId && data.id.size() <= 64
+        && data.ownerId is string && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && data.styleLabel is string && data.styleLabel.size() >= 1 && data.styleLabel.size() <= 40
+        && data.modelLabel is string && data.modelLabel.size() >= 1 && data.modelLabel.size() <= 60
+        && data.bias in ['value', 'momentum']
+        && data.strategy is string && data.strategy.size() >= 1 && data.strategy.size() <= 2000
+        && data.watchlist is list && data.watchlist.size() >= 1 && data.watchlist.size() <= 20 && data.watchlist[0] is string
+        && data.enabled is bool
+        && data.initialBalance is number && data.initialBalance > 0 && data.initialBalance <= 10000000
+        && data.balance is number && data.balance >= 0
+        && data.holdings is map && data.holdings.keys().size() <= 50
+        && data.netInvested is number
+        && data.tradeCount is int && data.tradeCount >= 0
+        && data.doTradeNext is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTraderTransaction(data, userId, traderId) {
+      return data.keys().hasAll(['ownerId', 'traderId', 'symbol', 'quantity', 'price', 'rationale', 'recordedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'traderId', 'symbol', 'quantity', 'price', 'rationale', 'recordedAt', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.traderId is string && data.traderId == traderId
+        && data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 12
+        && data.quantity is int && data.quantity != 0
+        && data.price is number && data.price > 0
+        && data.rationale is string && data.rationale.size() <= 500
+        && data.recordedAt is string && data.recordedAt.size() >= 1 && data.recordedAt.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTraderLog(data, userId, traderId) {
+      return data.keys().hasAll(['ownerId', 'traderId', 'type', 'message', 'recordedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'traderId', 'type', 'message', 'recordedAt', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.traderId is string && data.traderId == traderId
+        && data.type in ['trace', 'agent', 'function', 'generation', 'response', 'account']
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && data.recordedAt is string && data.recordedAt.size() >= 1 && data.recordedAt.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPortfolioSnapshot(data, userId, traderId) {
+      return data.keys().hasAll(['ownerId', 'traderId', 'value', 'recordedAt', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'traderId', 'value', 'recordedAt', 'createdAt'])
+        && data.ownerId is string && data.ownerId == userId
+        && data.traderId is string && data.traderId == traderId
+        && data.value is number && data.value >= 0
+        && data.recordedAt is string && data.recordedAt.size() >= 1 && data.recordedAt.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'seededDefaultTraders', 'updatedAt']);
+      allow delete: if false;
+
+      match /traders/{traderId} {
+        allow get: if isValidId(userId) && isValidId(traderId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(traderId)
+          && isVerifiedOwner(userId)
+          && isValidTraderAgent(incoming(), userId, traderId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId) && isValidId(traderId)
+          && isVerifiedOwner(userId)
+          && isValidTraderAgent(incoming(), userId, traderId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'styleLabel', 'modelLabel', 'bias', 'strategy', 'watchlist', 'enabled', 'initialBalance', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'balance', 'holdings', 'netInvested', 'tradeCount', 'doTradeNext', 'strategy', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'balance', 'holdings', 'netInvested', 'tradeCount', 'doTradeNext', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'initialBalance', 'balance', 'holdings', 'netInvested', 'tradeCount', 'doTradeNext', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(traderId) && isVerifiedOwner(userId);
+
+        match /transactions/{transactionId} {
+          allow get: if isValidId(userId) && isValidId(traderId) && isValidId(transactionId) && isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isValidId(userId) && isValidId(traderId) && isValidId(transactionId)
+            && isVerifiedOwner(userId)
+            && isValidTraderTransaction(incoming(), userId, traderId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/traders/$(traderId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(traderId) && isValidId(transactionId) && isVerifiedOwner(userId);
+        }
+
+        match /logs/{logId} {
+          allow get: if isValidId(userId) && isValidId(traderId) && isValidId(logId) && isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isValidId(userId) && isValidId(traderId) && isValidId(logId)
+            && isVerifiedOwner(userId)
+            && isValidTraderLog(incoming(), userId, traderId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/traders/$(traderId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(traderId) && isValidId(logId) && isVerifiedOwner(userId);
+        }
+
+        match /snapshots/{snapshotId} {
+          allow get: if isValidId(userId) && isValidId(traderId) && isValidId(snapshotId) && isOwner(userId);
+          allow list: if isOwner(userId);
+          allow create: if isValidId(userId) && isValidId(traderId) && isValidId(snapshotId)
+            && isVerifiedOwner(userId)
+            && isValidPortfolioSnapshot(incoming(), userId, traderId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/traders/$(traderId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(traderId) && isValidId(snapshotId) && isVerifiedOwner(userId);
+        }
+      }
+    }
+  }
+}
