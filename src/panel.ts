@@ -66,7 +66,10 @@ export class TraderPanel {
         </div>
       </div>
       <div class="panel-chart"></div>
-      <div class="panel-heatmap"></div>
+      <div class="panel-heatmap-wrap">
+        <span class="panel-col-label">Open Positions &amp; Holdings</span>
+        <div class="panel-heatmap"></div>
+      </div>
       <div class="panel-holdings-wrap">
         <span class="panel-col-label">Holdings Breakdown</span>
         <div class="holdings-table-scroll">

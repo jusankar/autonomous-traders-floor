@@ -363,6 +363,56 @@ async function loadFloorStatus(): Promise<void> {
   }
 }
 
+async function runSimulatedRound(targetStates: TraderState[]): Promise<void> {
+  if (!currentUser || targetStates.length === 0) return;
+  const symbols = collectAllSymbols();
+  const quote = await getMarketPrices(symbols, 10);
+  latestPrices = { ...latestPrices, ...quote.prices };
+  const prevPrices = quote.prevPrices ?? quote.prices;
+
+  for (const state of targetStates) {
+    const { actions, logs } = buildSimulatedActions(state.info, latestPrices, prevPrices);
+    const committed = await commitTradeActions(
+      currentUser.uid,
+      state.info,
+      actions,
+      logs,
+      latestPrices
+    );
+    state.appendCommit(
+      committed.updatedTrader,
+      committed.newTransactions,
+      committed.newLogs,
+      committed.newSnapshot,
+      latestPrices
+    );
+    panels.get(state.info.id)?.update();
+  }
+
+  markLeader();
+  renderReturns();
+}
+
+async function runOpeningRoundIfFresh(): Promise<boolean> {
+  const activeStates = [...states.values()].filter((s) => s.info.enabled);
+  if (activeStates.length === 0) return false;
+
+  const allTraders = [...states.values()];
+  const hasAnyTrades = allTraders.some(
+    (s) =>
+      s.info.tradeCount > 0 ||
+      Object.keys(s.info.holdings).length > 0 ||
+      s.history.transactions.length > 0
+  );
+  const wasReset = allTraders.some((s) =>
+    s.history.logs.some((l) => l.message.startsWith('Account reset'))
+  );
+  if (hasAnyTrades || wasReset) return false;
+
+  await runSimulatedRound(activeStates);
+  return true;
+}
+
 async function initializeStarterRoster(): Promise<void> {
   if (!currentUser) return;
   setBusy(true);
@@ -370,7 +420,8 @@ async function initializeStarterRoster(): Promise<void> {
   try {
     const seeded = await seedStarterAgents(currentUser.uid);
     await hydrateAgents(currentUser.uid, seeded);
-    setNote(aiConfigured ? 'AI agents ready.' : '4 starter agents initialized.');
+    await runOpeningRoundIfFresh();
+    setNote(aiConfigured ? 'AI agents ready with opening positions.' : '4 starter agents initialized with opening positions.');
   } catch (err) {
     setNote(err instanceof Error ? err.message : 'Failed to initialize starter agents.', true);
   } finally {
@@ -462,32 +513,7 @@ simBtn.addEventListener('click', async () => {
   setBusy(true);
   setNote(`Simulating round for ${activeStates.length} agent${activeStates.length > 1 ? 's' : ''}...`);
   try {
-    const symbols = collectAllSymbols();
-    const quote = await getMarketPrices(symbols, 10);
-    latestPrices = { ...latestPrices, ...quote.prices };
-    const prevPrices = quote.prevPrices ?? quote.prices;
-
-    for (const state of activeStates) {
-      const { actions, logs } = buildSimulatedActions(state.info, latestPrices, prevPrices);
-      const committed = await commitTradeActions(
-        currentUser.uid,
-        state.info,
-        actions,
-        logs,
-        latestPrices
-      );
-      state.appendCommit(
-        committed.updatedTrader,
-        committed.newTransactions,
-        committed.newLogs,
-        committed.newSnapshot,
-        latestPrices
-      );
-      panels.get(state.info.id)?.update();
-    }
-
-    markLeader();
-    renderReturns();
+    await runSimulatedRound(activeStates);
     setNote('Simulated trading round complete.');
   } catch (err) {
     setNote(err instanceof Error ? err.message : 'Simulation failed.', true);
@@ -551,6 +577,9 @@ onAuthStateChanged(auth, async (user) => {
     isHydrating = false;
     await hydrateAgents(user.uid, traders);
     await loadFloorStatus();
+    if (await runOpeningRoundIfFresh()) {
+      setNote('Opened initial positions across active agents.');
+    }
     priceTimer = window.setInterval(() => void refreshMarketPrices(true), PRICE_POLL_MS);
   } catch (err) {
     isHydrating = false;

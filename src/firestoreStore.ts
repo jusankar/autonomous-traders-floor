@@ -62,8 +62,9 @@ export interface TraderHistory {
 
 function makeDocId(prefix: string, index = 0): string {
   const safePrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'doc';
+  const seq = String(index).padStart(3, '0');
   const rand = Math.random().toString(36).slice(2, 8);
-  return `${safePrefix}_${Date.now()}_${index}_${rand}`.slice(0, 64);
+  return `${safePrefix}_${Date.now()}_${seq}_${rand}`.slice(0, 64);
 }
 
 export function slugifyAgentId(name: string): string {
@@ -717,22 +718,55 @@ export function buildSimulatedActions(
   let simBalance = trader.balance;
   const simHoldings = { ...trader.holdings };
 
-  if (quotes.length > 0 && (trader.doTradeNext || Object.keys(simHoldings).length === 0)) {
-    const pick = quotes[0];
+  const buyOneFromQuotes = (
+    candidates: typeof quotes,
+    budgetFraction: number,
+    rationalePrefix: string
+  ): boolean => {
+    const targetBudget = simBalance * budgetFraction;
+    const affordable = candidates.find((q) => {
+      const px = roundMoney(q.price * (1 + SIM_SPREAD));
+      return px <= simBalance * 0.55;
+    });
+    const pick = candidates.find((q) => roundMoney(q.price * (1 + SIM_SPREAD)) <= targetBudget) ?? affordable;
+    if (!pick) return false;
+
     const execPrice = roundMoney(pick.price * (1 + SIM_SPREAD));
-    const budget = simBalance * 0.24;
-    const qty = Math.floor(budget / execPrice);
-    if (qty > 0 && execPrice * qty <= simBalance) {
-      simBalance = roundMoney(simBalance - execPrice * qty);
-      simHoldings[pick.symbol] = (simHoldings[pick.symbol] || 0) + qty;
-      const rationale =
-        trader.bias === 'value'
-          ? `Value entry after ${(pick.deltaPct * 100).toFixed(2)}% dip under ${trader.styleLabel} mandate`
-          : `Momentum entry on ${(pick.deltaPct * 100).toFixed(2)}% move under ${trader.styleLabel} mandate`;
-      actions.push({ type: 'buy', symbol: pick.symbol, quantity: qty, price: execPrice, rationale });
-      logs.push({ type: 'function', message: `buy_shares(${pick.symbol}, ${qty})` });
-      logs.push({ type: 'account', message: `Bought ${qty} ${pick.symbol} @ ₹${execPrice.toFixed(2)}` });
+    let qty = Math.floor(targetBudget / execPrice);
+    if (qty === 0 && execPrice <= simBalance * 0.55) {
+      qty = 1;
     }
+    if (qty <= 0 || execPrice * qty > simBalance) return false;
+
+    simBalance = roundMoney(simBalance - execPrice * qty);
+    simHoldings[pick.symbol] = (simHoldings[pick.symbol] || 0) + qty;
+    const rationale = `${rationalePrefix} after ${(pick.deltaPct * 100).toFixed(2)}% move under ${trader.styleLabel} mandate`;
+    actions.push({ type: 'buy', symbol: pick.symbol, quantity: qty, price: execPrice, rationale });
+    logs.push({ type: 'function', message: `buy_shares(${pick.symbol}, ${qty})` });
+    logs.push({ type: 'account', message: `Bought ${qty} ${pick.symbol} @ ₹${execPrice.toFixed(2)}` });
+    return true;
+  };
+
+  if (quotes.length > 0 && Object.keys(simHoldings).length === 0) {
+    const firstOpened = buyOneFromQuotes(
+      quotes,
+      0.24,
+      trader.bias === 'value' ? 'Opening value entry' : 'Opening momentum entry'
+    );
+    if (firstOpened && quotes.length > 1) {
+      const remainingQuotes = quotes.filter((q) => !simHoldings[q.symbol]);
+      buyOneFromQuotes(
+        remainingQuotes,
+        0.24,
+        trader.bias === 'value' ? 'Diversified value entry' : 'Secondary momentum entry'
+      );
+    }
+  } else if (quotes.length > 0 && trader.doTradeNext) {
+    buyOneFromQuotes(
+      quotes,
+      0.24,
+      trader.bias === 'value' ? 'Value entry' : 'Momentum entry'
+    );
   } else {
     const heldEntries = Object.entries(simHoldings).filter(([, qty]) => qty > 0);
     if (heldEntries.length > 0) {
