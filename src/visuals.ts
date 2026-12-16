@@ -1,9 +1,10 @@
-import authHeroBannerUrl from './assets/images/auth_hero_banner_1797401795128.jpg';
 import avatarAishwaryaUrl from './assets/images/avatar_aishwarya_1797401796041.jpg';
 import avatarAkshayaUrl from './assets/images/avatar_akshaya_1797401794806.jpg';
 import avatarKuberanUrl from './assets/images/avatar_kuberan_1797401794797.jpg';
 import avatarNavaneethanUrl from './assets/images/avatar_navaneethan_1797401794949.jpg';
-import floorBackdropUrl from './assets/images/floor_backdrop_1797401795409.jpg';
+import bullBearCrestUrl from './assets/images/bull_bear_crest_1797404807583.jpg';
+import mumbaiBullBearHeroUrl from './assets/images/mumbai_bull_bear_hero_1797404809169.jpg';
+import mumbaiTradeBackdropUrl from './assets/images/mumbai_trade_backdrop_1797404808303.jpg';
 import type { TraderInfo } from './api';
 
 export interface AgentPalette {
@@ -104,16 +105,30 @@ export function getAgentVisual(trader: Pick<TraderInfo, 'id' | 'name'>): AgentVi
 }
 
 export function initVisualAssets(): void {
-  document.documentElement.style.setProperty('--floor-backdrop-url', `url("${floorBackdropUrl}")`);
-  document.documentElement.style.setProperty('--auth-hero-url', `url("${authHeroBannerUrl}")`);
+  document.documentElement.style.setProperty(
+    '--floor-backdrop-url',
+    `url("${mumbaiTradeBackdropUrl}")`
+  );
+  document.documentElement.style.setProperty(
+    '--auth-hero-url',
+    `url("${mumbaiBullBearHeroUrl}")`
+  );
 
   const heroIds = ['auth-hero-img', 'empty-hero-img'];
   for (const id of heroIds) {
     const img = document.getElementById(id) as HTMLImageElement | null;
     if (!img) continue;
-    img.src = authHeroBannerUrl;
+    img.src = mumbaiBullBearHeroUrl;
     img.addEventListener('error', () => {
       img.hidden = true;
+    });
+  }
+
+  const crestImg = document.getElementById('brand-crest-img') as HTMLImageElement | null;
+  if (crestImg) {
+    crestImg.src = bullBearCrestUrl;
+    crestImg.addEventListener('error', () => {
+      crestImg.hidden = true;
     });
   }
 }
