@@ -1,10 +1,10 @@
 # Autonomous Traders — Configurable Multi-Agent AI Trading Floor
 
-Real-time configurable multi-agent equity trading floor dashboard powered by Firebase Authentication, Cloud Firestore persistence, live `uPlot` portfolio curves, holdings heatmaps, a deterministic market simulator, and AI-driven trading cycles via OpenAI or Gemini.
+Real-time configurable multi-agent equity trading floor dashboard denominated in Indian Rupees (`INR` / `₹`), powered by Firebase Authentication, Cloud Firestore persistence, live `uPlot` portfolio curves, holdings heatmaps, a deterministic market simulator, and AI-driven trading cycles via OpenAI or Gemini.
 
 ## Starter Traders
 
-On first sign-in, your workspace initializes four starter agents (and you can add, edit, pause, or delete agents at any time):
+On first sign-in, your workspace seeds four starter agents (with `₹10,000` opening capital each and automatically opens diversified initial positions) — and you can add, edit, pause, or delete agents at any time:
 
 | Trader | Style | Model Label | Focus |
 | --- | --- | --- | --- |
@@ -15,21 +15,23 @@ On first sign-in, your workspace initializes four starter agents (and you can ad
 
 ## Features
 
-- **Configurable Multi-Agent Roster**: Add custom agents or edit any agent's name, style label, model label, simulator bias (`value` or `momentum`), starting capital, watchlist tickers, investment strategy, and active/paused status.
-- **Database Persistence (Firebase Firestore)**: Authenticated users store their agents, trades, activity logs, and portfolio snapshots in their owner-scoped Firestore workspace with runtime timestamps (no hardcoded dates).
-- **All Traders & Individual Views**: Switch between the responsive trading floor grid and a focused single-trader deep-dive view (via the sidebar **View** tabs, **Returns** list, or card **Details** button).
-- **Detailed Portfolio Breakdown**: Individual view expands to show full investment strategy, cash balance, invested value, total trades, a holdings table (shares, average cost, current price, market value, unrealized P&L), wrapped activity logs, and trade rationales.
-- **Live Charts & Heatmaps**: Real-time `uPlot` portfolio curves and holdings heatmaps that flash on price ticks, plus dark/light theme support.
-- **Flexible Execution**:
-  - **Run AI Cycle**: Executes live autonomous trading & rebalancing decisions across active agents using `OPENAI_API_KEY` or `GEMINI_API_KEY`.
-  - **Simulate Round**: Advances strategy-aligned trades out of the box using the built-in SHA-256 market simulator.
-  - **Reset Accounts**: Resets all agent accounts to their configured opening capital.
+- **Configurable Multi-Agent Roster**: Add custom agents or configure any agent's name, style label, model label, simulator bias (`value` or `momentum`), starting capital (`₹`), watchlist tickers, investment strategy, and active/paused status.
+- **Indian Rupee (`INR` / `₹`) Accounting**: All balances, share quotes, trades, heatmaps (`k` / `L` / `Cr`), charts, and P&L metrics are formatted in `en-IN` Indian Rupees.
+- **Cloud Firestore Persistence**: Authenticated users store their workspace, agents, trades, activity logs, and portfolio snapshots in owner-scoped Cloud Firestore collections (`users/{userId}/traders/{traderId}` with `transactions`, `logs`, and `snapshots` subcollections) using dynamic runtime timestamps (no hardcoded dates).
+- **All Traders & Active Details Views**:
+  - **All Traders**: Translucent frosted-glass grid cards over a Mumbai financial-district backdrop, showing portfolio value, P&L, `uPlot` curve, **Open Positions & Holdings** heatmap, **Activity** logs, and **Recent trades**.
+  - **Details (Active View)**: Solid, opaque full-stage view (accessed via **Details**, sidebar **View** tabs, or the **Returns** leaderboard) with cash balance, invested capital, total trades, a full **Holdings Breakdown** table (shares, avg cost, live price, market value, unrealized P&L), expanded activity logs, and full trade rationales.
+- **Live Charts, Heatmaps & Themes**: Real-time `uPlot` portfolio curves, price-flash holdings tiles, bespoke Bull & Bear hero artwork, and dark/light theme support.
+- **Execution Modes**:
+  - **Run AI Cycle**: Executes autonomous tool-calling (`lookup_share_price`, `buy_shares`, `sell_shares`, `change_strategy`) across active agents using `OPENAI_API_KEY` or `GEMINI_API_KEY`.
+  - **Simulate Round**: Advances strategy-aligned trades out of the box using the built-in deterministic SHA-256 market simulator.
+  - **Reset Accounts**: Resets agent accounts back to configured opening capital while preserving agent definitions.
 
 ## Tech Stack
 
 - **Backend**: Node.js, Express, TypeScript (`tsx`)
 - **Frontend**: Vite, TypeScript, `uPlot`
-- **Auth & Persistence**: Firebase Authentication (Google Sign-In), Cloud Firestore
+- **Auth & Database**: Firebase Authentication (Google Sign-In with popup + redirect fallback), Cloud Firestore + strict `firestore.rules`
 - **AI SDKs**: `openai`, `@google/genai`
 
 ## Getting Started
@@ -40,10 +42,14 @@ On first sign-in, your workspace initializes four starter agents (and you can ad
    ```
 
 2. Configure optional environment variables (copy `.env.example` to `.env`):
-   - `OPENAI_API_KEY` or `GEMINI_API_KEY` — enables **Run AI Cycle**
-   - `MASSIVE_API_KEY` — enables live market data (defaults to the built-in deterministic market simulator when unset)
+   - `OPENAI_API_KEY` (and optional `OPENAI_MODEL`) or `GEMINI_API_KEY` / `GOOGLE_API_KEY` — enables **Run AI Cycle**
+   - `MASSIVE_API_KEY` — enables live Polygon/Massive previous-close market quotes (defaults to the built-in deterministic market simulator when unset)
 
-3. Start the development server on port `3000`:
+3. Firebase Authentication (for local `localhost:3000` or custom domains):
+   - Ensure `firebase-applet-config.json` points to your Firebase project and Firestore database.
+   - In **Firebase Console → Authentication → Settings → Authorized domains**, ensure `localhost` (and any deployed hostname) is listed so Google Sign-In succeeds.
+
+4. Start the development server on port `3000`:
    ```bash
    npm run dev
    ```
@@ -51,6 +57,7 @@ On first sign-in, your workspace initializes four starter agents (and you can ad
 ## Scripts
 
 - `npm run dev` — Start the Express + Vite development server on `0.0.0.0:3000`
-- `npm run build` — Build the frontend bundle into `dist/`
+- `npm run build` — Build the production frontend bundle into `dist/`
 - `npm run start` — Serve the production build via `server.ts`
 - `npm run lint` — Run TypeScript type-checking (`tsc --noEmit`)
+- `npx eslint firestore.rules` — Validate Firestore security rules against `@firebase/eslint-plugin-security-rules`
