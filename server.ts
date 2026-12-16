@@ -389,7 +389,7 @@ async function startServer() {
   }
 
   app.listen(PORT, HOST, () => {
-    console.log(`Trading Floor server listening on http://${HOST}:${PORT}`);
+    console.log(`Trading Floor server listening on http://localhost:${PORT} (bound to ${HOST}:${PORT})`);
   });
 }
 

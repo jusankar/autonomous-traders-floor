@@ -6,7 +6,15 @@ import {
   runAgentAI,
   type TraderInfo,
 } from './api';
-import { auth, logOut, onAuthStateChanged, signInWithGoogle, type User } from './firebase';
+import {
+  auth,
+  checkRedirectSignIn,
+  formatAuthError,
+  logOut,
+  onAuthStateChanged,
+  signInWithGoogle,
+  type User,
+} from './firebase';
 import {
   buildSimulatedActions,
   commitTradeActions,
@@ -91,6 +99,8 @@ function collectAllSymbols(): string[] {
   return [...syms];
 }
 
+let isHydrating = false;
+
 function syncStageVisibility(): void {
   if (!currentUser) {
     authGate.hidden = false;
@@ -99,6 +109,11 @@ function syncStageVisibility(): void {
     return;
   }
   authGate.hidden = true;
+  if (isHydrating) {
+    emptyFloor.hidden = true;
+    panelHost.hidden = true;
+    return;
+  }
   if (states.size === 0) {
     emptyFloor.hidden = false;
     panelHost.hidden = true;
@@ -366,12 +381,15 @@ async function initializeStarterRoster(): Promise<void> {
 googleSignInBtn.addEventListener('click', async () => {
   authErrorEl.textContent = '';
   googleSignInBtn.disabled = true;
+  googleSignInBtn.textContent = 'Signing in...';
   try {
     await signInWithGoogle();
   } catch (err) {
-    authErrorEl.textContent = err instanceof Error ? err.message : 'Google sign-in failed.';
+    console.error('Google sign-in error:', err);
+    authErrorEl.textContent = formatAuthError(err);
   } finally {
     googleSignInBtn.disabled = false;
+    googleSignInBtn.textContent = 'Sign in with Google';
   }
 });
 
@@ -507,6 +525,7 @@ resetBtn.addEventListener('click', async () => {
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
+  isHydrating = Boolean(user);
   clearFloorUI();
 
   if (!user) {
@@ -529,14 +548,22 @@ onAuthStateChanged(auth, async (user) => {
     if (traders.length === 0 && !workspace.seededDefaultTraders) {
       traders = await seedStarterAgents(user.uid);
     }
+    isHydrating = false;
     await hydrateAgents(user.uid, traders);
     await loadFloorStatus();
     priceTimer = window.setInterval(() => void refreshMarketPrices(true), PRICE_POLL_MS);
   } catch (err) {
+    isHydrating = false;
+    syncStageVisibility();
     setNote(err instanceof Error ? err.message : 'Failed to load workspace.', true);
   } finally {
     setBusy(false);
   }
+});
+
+checkRedirectSignIn().catch((err) => {
+  console.error('Redirect sign-in error:', err);
+  authErrorEl.textContent = formatAuthError(err);
 });
 
 void Promise.all([loadMarket(), loadFloorStatus()]);
