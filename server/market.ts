@@ -55,7 +55,7 @@ export async function getSharePrice(symbol: string, when?: Date): Promise<number
   if (massiveKey && !when) {
     try {
       const url = `https://api.polygon.io/v2/aggs/ticker/${encodeURIComponent(clean)}/prev?adjusted=true&apiKey=${encodeURIComponent(massiveKey)}`;
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(3000) });
       if (res.ok) {
         const data = (await res.json()) as { results?: Array<{ c?: number }> };
         const close = data.results?.[0]?.c;

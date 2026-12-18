@@ -331,26 +331,31 @@ async function startServer() {
   });
 
   app.post('/api/market/prices', async (req, res) => {
-    const symbols = Array.isArray(req.body?.symbols)
-      ? req.body.symbols.filter((s: unknown): s is string => typeof s === 'string').slice(0, 100)
-      : [];
-    const offsetMinutes =
-      typeof req.body?.offsetMinutes === 'number' && Number.isFinite(req.body.offsetMinutes)
-        ? Math.max(0, Math.min(1440, req.body.offsetMinutes))
-        : 0;
+    try {
+      const symbols = Array.isArray(req.body?.symbols)
+        ? req.body.symbols.filter((s: unknown): s is string => typeof s === 'string').slice(0, 100)
+        : [];
+      const offsetMinutes =
+        typeof req.body?.offsetMinutes === 'number' && Number.isFinite(req.body.offsetMinutes)
+          ? Math.max(0, Math.min(1440, req.body.offsetMinutes))
+          : 0;
 
-    const now = new Date();
-    const prices = await getSharePrices(symbols, now);
-    const prevPrices =
-      offsetMinutes > 0
-        ? await getSharePrices(symbols, new Date(now.getTime() - offsetMinutes * 60_000))
-        : undefined;
+      const now = new Date();
+      const prices = await getSharePrices(symbols, now);
+      const prevPrices =
+        offsetMinutes > 0
+          ? await getSharePrices(symbols, new Date(now.getTime() - offsetMinutes * 60_000))
+          : undefined;
 
-    res.json({
-      prices,
-      prevPrices,
-      timestamp: now.toISOString(),
-    });
+      res.json({
+        prices,
+        prevPrices,
+        timestamp: now.toISOString(),
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to fetch market prices.';
+      res.status(500).json({ error: message });
+    }
   });
 
   app.get('/api/floor/status', (_req, res) => {

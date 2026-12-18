@@ -245,11 +245,14 @@ function renderReturns(): void {
   }
 }
 
+let isPollingPrices = false;
+
 async function refreshMarketPrices(appendChartPoint = true): Promise<void> {
-  if (!currentUser || states.size === 0) return;
+  if (!currentUser || states.size === 0 || isPollingPrices) return;
   const symbols = collectAllSymbols();
   if (symbols.length === 0) return;
 
+  isPollingPrices = true;
   try {
     const res = await getMarketPrices(symbols);
     latestPrices = { ...latestPrices, ...res.prices };
@@ -260,7 +263,14 @@ async function refreshMarketPrices(appendChartPoint = true): Promise<void> {
     markLeader();
     renderReturns();
   } catch (err) {
-    console.error('market price poll failed', err);
+    const message = err instanceof Error ? err.message : String(err);
+    if (/failed: 50[234]|Failed to fetch|NetworkError/i.test(message)) {
+      console.warn('Market price poll skipped while server reconnects:', message);
+    } else {
+      console.error('market price poll failed', err);
+    }
+  } finally {
+    isPollingPrices = false;
   }
 }
 
@@ -345,7 +355,7 @@ async function loadMarket(): Promise<void> {
       ? 'Market open'
       : 'Market closed';
   } catch (err) {
-    console.error('market fetch failed', err);
+    console.warn('market status fetch skipped:', err);
   }
 }
 

@@ -84,7 +84,7 @@ Autonomous Traders runs as a single Node.js + TypeScript web application (`serve
    - If the user has zero traders and `seededDefaultTraders === false`, `seedStarterAgents(uid)` batch-creates the 4 starter agents (`Akshaya`, `Navaneethan`, `Aishwarya`, `Kuberan`) with `₹10,000` capital each plus initial snapshots and account logs.
    - `hydrateAgents(uid, traders)` fetches each agent's `transactions`, `logs`, and `snapshots` in parallel, builds `TraderState` + `TraderPanel`, updates the sidebar **View** tabs and **Returns** leaderboard, and fetches current market prices (`refreshMarketPrices(false)`).
    - **Automatic Opening Round (`runOpeningRoundIfFresh`)**: If an account's agents have `tradeCount === 0`, zero holdings, zero transactions, and were not explicitly reset (`Account reset...`), the app runs an initial simulated round right away so **Activity**, **Open Positions & Holdings**, **Recent trades**, and **Holdings Breakdown** are populated immediately with runtime timestamps.
-   - Starts a 6-second interval (`PRICE_POLL_MS = 6000`) calling `refreshMarketPrices(true)` to tick live prices, append chart points, flash heatmap tiles, and recalculate P&L and the current floor leader.
+   - Starts a 6-second interval (`PRICE_POLL_MS = 6000`) calling `refreshMarketPrices(true)` (protected by an `isPollingPrices` overlap lock) to tick live prices, append chart points, flash heatmap tiles, and recalculate P&L and the current floor leader. Transient `502`/`503`/`504` responses or temporary network hiccups are retried automatically in `src/api.ts` (`fetchWithRetry`) and skipped cleanly if the server is restarting.
 
 ---
 
@@ -123,8 +123,8 @@ users/{userId}
 Every price lookup goes through `getSharePrice(symbol, when)`:
 
 1. **Live Mode (`MASSIVE_API_KEY` set and no historical offset)**:
-   - Queries Polygon/Massive `/v2/aggs/ticker/{symbol}/prev?adjusted=true` for the previous adjusted close price.
-   - If the request fails or returns no close price, it cleanly falls back to the simulator.
+   - Queries Polygon/Massive `/v2/aggs/ticker/{symbol}/prev?adjusted=true` with a 3-second abort timeout (`AbortSignal.timeout(3000)`) for the previous adjusted close price.
+   - If the request times out, fails, or returns no close price, it cleanly falls back to the deterministic simulator so `/api/market/prices` never hangs.
 2. **Deterministic Simulator Mode (default)**:
    - Derives a stable 64-bit hash seed from the uppercase ticker via SHA-256 (`seedForTicker`).
    - Computes a base price between `₹20` and `₹499` (`20 + (seed % 480)`).

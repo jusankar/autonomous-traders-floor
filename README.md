@@ -61,3 +61,8 @@ On first sign-in, your workspace seeds four starter agents (with `₹10,000` ope
 - `npm run start` — Serve the production build via `server.ts`
 - `npm run lint` — Run TypeScript type-checking (`tsc --noEmit`)
 - `npx eslint firestore.rules` — Validate Firestore security rules against `@firebase/eslint-plugin-security-rules`
+
+## Architecture & Disclaimer
+
+- See [HOW_IT_WORKS.md](./HOW_IT_WORKS.md) for a complete module-by-module walkthrough of the system architecture, Firestore schema, market simulator, AI tool-calling loop, and UI rendering pipeline.
+- **Not for Production**: This is an experimental paper-trading sandbox—do not use it for live markets, real-money trading, or financial advice.

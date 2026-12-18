@@ -89,18 +89,49 @@ export interface AITradeResponse {
   appraisal: string;
 }
 
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithRetry(
+  path: string,
+  init?: RequestInit,
+  maxRetries = 2
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    try {
+      const response = await fetch(path, init);
+      if (!RETRYABLE_STATUSES.has(response.status) || attempt === maxRetries) {
+        return response;
+      }
+    } catch (err) {
+      lastError = err;
+      if (attempt === maxRetries) throw err;
+    }
+    await wait(600 * (attempt + 1));
+  }
+  throw lastError instanceof Error ? lastError : new Error(`${path} request failed`);
+}
+
 async function getJson<T>(path: string): Promise<T> {
-  const r = await fetch(path);
+  const r = await fetchWithRetry(path);
   if (!r.ok) throw new Error(`${path} failed: ${r.status}`);
   return r.json() as Promise<T>;
 }
 
-async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const r = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+async function postJson<T>(path: string, body: unknown, retries = 2): Promise<T> {
+  const r = await fetchWithRetry(
+    path,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    retries
+  );
   const data = (await r.json().catch(() => ({}))) as T & { error?: string };
   if (!r.ok) {
     throw new Error(data.error || `${path} failed: ${r.status}`);
